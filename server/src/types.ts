@@ -596,6 +596,10 @@ export type JobItem =
   | { name: JobName.SpatialSceneQueueAll; data: IBaseJob }
   | { name: JobName.SpatialScene; data: IEntityJob }
 
+  // Data Saver video
+  | { name: JobName.AssetEncodeDataSaverVideoQueueAll; data: IBaseJob }
+  | { name: JobName.AssetEncodeDataSaverVideo; data: IEntityJob }
+
   // Workflow
   | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string } }
 

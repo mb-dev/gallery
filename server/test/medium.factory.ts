@@ -23,6 +23,7 @@ import {
   SyncRequestType,
 } from 'src/enum.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
@@ -695,6 +696,7 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
     case VideoTrimRepository:
     case ImageAdjustRepository:
     case SpatialSceneRepository:
+    case DataSaverVideoRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
     case UserRepository:
@@ -790,6 +792,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case VideoTrimRepository:
     case ImageAdjustRepository:
     case SpatialSceneRepository:
+    case DataSaverVideoRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
     case UserRepository:

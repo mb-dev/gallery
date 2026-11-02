@@ -12,6 +12,7 @@ import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.co
 import { GalleryPeopleController } from 'src/gallery/controllers/gallery-people.controller.js';
 import { GallerySearchController } from 'src/gallery/controllers/gallery-search.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
@@ -25,6 +26,7 @@ import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.r
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-visibility-transition.service.js';
 import { CleanupService } from 'src/gallery/services/cleanup.service.js';
+import { DataSaverVideoService } from 'src/gallery/services/data-saver-video.service.js';
 import { FaceIdentityMaintenanceService } from 'src/gallery/services/face-identity-maintenance.service.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
@@ -101,6 +103,7 @@ export const galleryRepositories = [
   ImageAdjustRepository,
   CleanupRepository,
   SpatialSceneRepository,
+  DataSaverVideoRepository,
 ];
 
 export const galleryServices = [
@@ -122,6 +125,7 @@ export const galleryServices = [
   LibraryManifestService,
   PetDetectionService,
   SpatialSceneService,
+  DataSaverVideoService,
   PetRecognitionService,
   SharedSpaceService,
   StorageMigrationService,

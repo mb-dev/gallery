@@ -7,6 +7,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { UserAdmin } from 'src/database.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
@@ -180,6 +181,7 @@ export const BASE_SERVICE_DEPENDENCIES = [
   ImageAdjustRepository,
   CleanupRepository,
   SpatialSceneRepository,
+  DataSaverVideoRepository,
 ] as const;
 
 @Injectable()
@@ -269,6 +271,7 @@ export class BaseService {
     protected imageAdjustRepository: ImageAdjustRepository,
     protected cleanupRepository: CleanupRepository,
     protected spatialSceneRepository: SpatialSceneRepository,
+    protected dataSaverVideoRepository: DataSaverVideoRepository,
   ) {
     this.logger.setContext(this.constructor.name);
     this.storageCore = StorageCore.create(
@@ -386,6 +389,7 @@ export class BaseService {
       ctx.imageAdjustRepository,
       ctx.cleanupRepository,
       ctx.spatialSceneRepository,
+      ctx.dataSaverVideoRepository,
     );
 
     service.logger.setContext(BaseService.name);

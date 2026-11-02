@@ -24,6 +24,18 @@ describe(IntegrityService.name, () => {
       mocks.integrityReport.getAssetPathsByPaths.mockResolvedValue([]);
       mocks.integrityReport.getPersonThumbnailPathsByPaths.mockResolvedValue([]);
       mocks.spatialScene.getPathsByPaths.mockResolvedValue([]);
+      mocks.dataSaverVideo.getPathsByPaths.mockResolvedValue([]);
+    });
+
+    it('should not report a Data Saver copy in the encoded-video folder', async () => {
+      const copy = '/data/encoded-video/user-id/as/se/asset-id_ds.mp4';
+      mocks.integrityReport.getAssetFilePathsByPaths.mockResolvedValue([]);
+      mocks.dataSaverVideo.getPathsByPaths.mockResolvedValue([{ path: copy }]);
+
+      await sut.handleUntrackedFiles({ type: 'asset_file', paths: [copy] });
+
+      expect(mocks.dataSaverVideo.getPathsByPaths).toHaveBeenCalledWith([copy]);
+      expect(mocks.integrityReport.create).not.toHaveBeenCalled();
     });
 
     it('should not report a Spatial Scene depth map in the thumbnail folder', async () => {

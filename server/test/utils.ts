@@ -16,6 +16,7 @@ import { Mock, Mocked, assert, vitest } from 'vitest';
 import type { RepositoryInterface } from 'src/types.js';
 import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
+import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
@@ -338,6 +339,7 @@ export type ServiceOverrides = {
   imageAdjust: ImageAdjustRepository;
   cleanup: CleanupRepository;
   spatialScene: SpatialSceneRepository;
+  dataSaverVideo: DataSaverVideoRepository;
 };
 
 type As<T> = T extends RepositoryInterface<infer U> ? U : never;
@@ -460,6 +462,7 @@ export const getMocks = () => {
     // eslint-disable-next-line no-sparse-arrays
     cleanup: automock(CleanupRepository, { args: [, loggerMock], strict: false }),
     spatialScene: automock(SpatialSceneRepository, { strict: false }),
+    dataSaverVideo: automock(DataSaverVideoRepository, { strict: false }),
   };
 
   // every new user gets a cluster group, which is incidental to most tests
@@ -554,6 +557,7 @@ export const newTestService = <T extends BaseService>(
     overrides.imageAdjust || (mocks.imageAdjust as As<ImageAdjustRepository>),
     overrides.cleanup || (mocks.cleanup as As<CleanupRepository>),
     overrides.spatialScene || (mocks.spatialScene as As<SpatialSceneRepository>),
+    overrides.dataSaverVideo || (mocks.dataSaverVideo as As<DataSaverVideoRepository>),
   );
 
   return {

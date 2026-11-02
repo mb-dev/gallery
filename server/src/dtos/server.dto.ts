@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import type { SemVer } from 'semver';
 import { ExtraModel, HistoryBuilder } from 'src/decorators.js';
+import { DataSaverVideoServerFeatures } from 'src/gallery/dtos/data-saver-video.dto.js';
 import { SpatialSceneServerFeatures } from 'src/gallery/dtos/spatial-scene.dto.js';
 import { isoDatetimeToDate } from 'src/validation.js';
 
@@ -178,6 +179,7 @@ const ServerFeaturesSchema = z
         'Whether a favourites browse (isFavorite=true) may combine withSharedSpaces/withPartners with an unset visibility: own favourites incl. archived, plus partners and member spaces in timeline visibility. Absent on older servers.',
       ),
     ...SpatialSceneServerFeatures,
+    ...DataSaverVideoServerFeatures,
   })
   .meta({ id: 'ServerFeaturesDto' });
 
