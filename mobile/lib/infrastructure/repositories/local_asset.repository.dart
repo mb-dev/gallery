@@ -220,6 +220,8 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
   }
 
   Future<void> reconcileHashesFromCloudId() async {
+    // Location only has to agree to about a metre: metadata written from a file's EXIF (rather than by this app)
+    // carries coordinates rounded to 6 decimals.
     await _db.customUpdate(
       '''
       UPDATE local_asset_entity
@@ -230,8 +232,10 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
       WHERE local_asset_entity.i_cloud_id = remote_asset_cloud_id_entity.cloud_id
         AND local_asset_entity.checksum IS NULL
         AND remote_asset_cloud_id_entity.adjustment_time IS local_asset_entity.adjustment_time
-        AND remote_asset_cloud_id_entity.latitude IS local_asset_entity.latitude
-        AND remote_asset_cloud_id_entity.longitude IS local_asset_entity.longitude
+        AND ((remote_asset_cloud_id_entity.latitude IS NULL AND local_asset_entity.latitude IS NULL)
+          OR abs(remote_asset_cloud_id_entity.latitude - local_asset_entity.latitude) < 0.00001)
+        AND ((remote_asset_cloud_id_entity.longitude IS NULL AND local_asset_entity.longitude IS NULL)
+          OR abs(remote_asset_cloud_id_entity.longitude - local_asset_entity.longitude) < 0.00001)
         AND remote_asset_cloud_id_entity.created_at IS local_asset_entity.created_at
       ''',
       updates: {_db.localAssetEntity},
