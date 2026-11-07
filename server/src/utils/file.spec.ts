@@ -12,6 +12,7 @@ import {
   ImmichFileResponse,
   ImmichRedirectResponse,
   ImmichStreamResponse,
+  getContentDispositionHeader,
   getResponseSignal,
   sendFile,
 } from 'src/utils/file.js';
@@ -20,6 +21,22 @@ vi.mock('node:fs/promises', () => ({
   access: vi.fn().mockResolvedValue(void 0),
   constants: { R_OK: 4 },
 }));
+
+describe('getContentDispositionHeader', () => {
+  it('leaves a plain file name as it is', () => {
+    expect(getContentDispositionHeader('inline', 'IMG_0001.HEIC')).toBe("inline; filename*=UTF-8''IMG_0001.HEIC");
+  });
+
+  it('encodes the characters RFC 5987 forbids and encodeURIComponent keeps', () => {
+    expect(getContentDispositionHeader('attachment', "IMG_0001(1)'*.MOV")).toBe(
+      "attachment; filename*=UTF-8''IMG_0001%281%29%27%2A.MOV",
+    );
+  });
+
+  it('still encodes spaces and non-ASCII names', () => {
+    expect(getContentDispositionHeader('inline', 'café 1.jpg')).toBe("inline; filename*=UTF-8''caf%C3%A9%201.jpg");
+  });
+});
 
 describe('ImmichRedirectResponse', () => {
   it('should store redirect URL and cache control', () => {

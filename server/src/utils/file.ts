@@ -28,8 +28,13 @@ export function getLivePhotoMotionFilename(stillName: string, motionName: string
 
 export type ContentDisposition = 'inline' | 'attachment';
 
+// encodeURIComponent keeps ' ( ) *, which RFC 5987 does not allow here. Most clients let that pass, but Backblaze B2
+// refuses a presigned URL carrying such a value, so a file named IMG_0001(1).HEIC could not be fetched at all.
+const encodeHeaderValue = (value: string) =>
+  encodeURIComponent(value).replaceAll(/['()*]/g, (char) => `%${char.codePointAt(0)!.toString(16).toUpperCase()}`);
+
 export const getContentDispositionHeader = (disposition: ContentDisposition, fileName: string): string => {
-  return `${disposition}; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  return `${disposition}; filename*=UTF-8''${encodeHeaderValue(fileName)}`;
 };
 
 export class ImmichFileResponse {
