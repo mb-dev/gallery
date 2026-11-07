@@ -31,6 +31,7 @@ final continuedBackupProvider = NotifierProvider<ContinuedBackupNotifier, Contin
 class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements ContinuedBackupFlutterApi {
   static const _unitsPerAsset = 1000;
   static const _progressInterval = Duration(seconds: 2);
+  static const _logEveryTicks = 15;
 
   final _log = Logger('ContinuedBackup');
 
@@ -39,6 +40,7 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
   int _total = 0;
   int _baseline = 0;
   int _reportedUnits = 0;
+  int _ticks = 0;
 
   @override
   ContinuedBackupStatus build() => ContinuedBackupStatus.idle;
@@ -144,6 +146,14 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
   }
 
   void _tick() {
+    _ticks++;
+    if (_ticks % _logEveryTicks == 0) {
+      final backupState = ref.read(backupProvider);
+      _log.info(
+        'Progress: ${ref.read(backupProvider.notifier).completedUploads - _baseline} of $_total uploaded, '
+        '${backupState.iCloudDownloadProgress.length} from iCloud, ${backupState.uploadItems.length} uploading',
+      );
+    }
     unawaited(
       _report(ref.read(backupProvider)).catchError((Object error, StackTrace stack) {
         _log.warning('Could not report progress', error, stack);

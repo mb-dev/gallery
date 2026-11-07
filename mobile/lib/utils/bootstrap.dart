@@ -4,6 +4,7 @@ import 'package:immich_mobile/data/data_controller.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
+import 'package:immich_mobile/gallery/debug/live_log.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/infrastructure/repositories/log.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
@@ -74,6 +75,7 @@ abstract final class Bootstrap {
       settingsRepository: settingsRepo,
       shouldBuffer: shouldBufferLogs,
     );
+    startLiveLog();
 
     if (loggerDatabaseWasRecreated) {
       Logger('bootstrap:initLogger').warning('Logs database was corrupt and has been recreated');
