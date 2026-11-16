@@ -85,6 +85,7 @@ class RepositoryMocks {
   }
 
   void _stubLocalAssetRepository() {
+    when(localAsset.recheckHashesFromTrashedCloudIdMatches).thenAnswer((_) async => 0);
     when(localAsset.reconcileHashesFromCloudId).thenAnswer((_) async => {});
     when(localAsset.updateHashes).thenAnswer((_) async => {});
     when(localAsset.deleteAssets).thenAnswer((_) async => {});
@@ -260,6 +261,9 @@ extension type const LocalAlbumRepositoryStub(MockLocalAlbumRepository repo) imp
 }
 
 extension type const LocalAssetRepositoryStub(MockLocalAssetRepository repo) implements Stub<MockLocalAssetRepository> {
+  Future<int> Function() get recheckHashesFromTrashedCloudIdMatches =>
+      () => repo.recheckHashesFromTrashedCloudIdMatches();
+
   Future<void> Function() get reconcileHashesFromCloudId =>
       () => repo.reconcileHashesFromCloudId();
 
