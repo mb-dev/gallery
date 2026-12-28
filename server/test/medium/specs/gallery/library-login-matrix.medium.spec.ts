@@ -22,7 +22,9 @@ import {
   SyncRequestType,
   UserMetadataKey,
 } from 'src/enum.js';
+import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { LibraryLoginRepository } from 'src/gallery/repositories/library-login.repository.js';
+import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { LibraryLoginService } from 'src/gallery/services/library-login.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -39,6 +41,7 @@ import { NotificationRepository } from 'src/repositories/notification.repository
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -54,6 +57,7 @@ import { AssetService } from 'src/services/asset.service.js';
 import { AuthService } from 'src/services/auth.service.js';
 import { NotificationService } from 'src/services/notification.service.js';
 import { PartnerService } from 'src/services/partner.service.js';
+import { SearchService } from 'src/services/search.service.js';
 import { SessionService } from 'src/services/session.service.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
@@ -84,13 +88,16 @@ const setup = async () => {
       ConfigRepository,
       CryptoRepository,
       DatabaseRepository,
+      FilterSuggestionRepository,
       LibraryLoginRepository,
       NotificationRepository,
       PartnerRepository,
       PersonRepository,
+      SearchRepository,
       SessionRepository,
       SharedLinkRepository,
       SharedSpaceRepository,
+      SmartFacetRepository,
       SystemMetadataRepository,
       UserGroupRepository,
       UserRepository,
@@ -182,6 +189,12 @@ const sharesOf = async (userId: string) => {
     (select count(*) from shared_space_member where "userId" = ${userId}) +
     (select count(*) from partner where "sharedWithId" = ${userId}))::int as count`.execute(database);
   return rows[0].count;
+};
+
+const countriesOf = async (ids: string[]) => {
+  const rows = await database.selectFrom('asset_exif').select(['assetId', 'country']).execute();
+  const countries = new Map(rows.map(({ assetId, country }) => [assetId, country!]));
+  return ids.map((id) => countries.get(id)!);
 };
 
 const service = (world: World) => world.ctx.getService(LibraryLoginService);
@@ -465,6 +478,114 @@ describe('library logins', () => {
       expect(await filtered('owner', login.id)).toBe(1);
       expect(await filtered('login (session)', owner.id)).toBe(1);
       expect(await filtered('other account', login.id, album.id)).toBe(0);
+    });
+  });
+
+  // What the filter lists depends on who asks (UnidentifiedPeopleViewer), so a login must ask as the owner everywhere.
+  describe('unidentified people', () => {
+    const embedding = `[${Array.from({ length: 512 }, () => 0.1).join(',')}]`;
+    type Filter = { hasUnidentifiedPeople?: boolean; addedById?: string };
+    type Search = (world: World, auth: AuthDto, queryAssetId: string, filter: Filter) => Promise<string[]>;
+    // Each answers with the countries of the photos it lists; every photo has its own.
+    const surfaces: Record<string, Search> = {
+      timeline: async ({ ctx }, auth, _, filter) => {
+        const timeline = ctx.getService(TimelineService);
+        const dto = { userId: auth.user.id, visibility: AssetVisibility.Timeline, ...filter };
+        const ids: string[] = [];
+        for (const { timeBucket } of await timeline.getTimeBuckets(auth, dto)) {
+          const bucket = JSON.parse(await timeline.getTimeBucket(auth, { ...dto, timeBucket })) as { id: string[] };
+          ids.push(...bucket.id);
+        }
+        return countriesOf(ids);
+      },
+      search: async ({ ctx }, auth, _, filter) => {
+        const { assets } = await ctx.getService(SearchService).searchMetadata(auth, { size: 100, ...filter });
+        return countriesOf(assets.items.map(({ id }) => id));
+      },
+      'smart search': async ({ ctx }, auth, queryAssetId, filter) => {
+        const search = ctx.getService(SearchService);
+        const { assets } = await search.searchSmart(auth, { queryAssetId, size: 100, ...filter });
+        return countriesOf(assets.items.map(({ id }) => id));
+      },
+      suggestions: async ({ ctx }, auth, _, filter) => {
+        const result = await ctx.getService(SearchService).getFilterSuggestions(auth, filter);
+        expect(result.hasUnidentifiedPeople).toBe(true);
+        return result.countries;
+      },
+      'smart search facets': async ({ ctx }, auth, queryAssetId, filter) => {
+        const result = await ctx.getService(SearchService).searchSmartFacets(auth, { queryAssetId, ...filter });
+        expect(result.hasUnidentifiedPeople).toBe(true);
+        return result.countries;
+      },
+      map: async ({ ctx }, auth, _, filter) => {
+        const markers = await ctx.getService(SharedSpaceService).getFilteredMapMarkers(auth, filter);
+        return countriesOf(markers.map(({ id }) => id));
+      },
+    };
+
+    const library = async () => {
+      const world = await setup();
+      const { ctx, owner, login } = world;
+      const logins = ctx.get(LibraryLoginRepository);
+      const add = async (
+        country: string,
+        addedById: string,
+        face?: { name?: string },
+        visibility = AssetVisibility.Timeline,
+      ) => {
+        const { asset } = await ctx.newAsset({ ownerId: owner.id, visibility });
+        await ctx.newExif({ assetId: asset.id, country, latitude: 10, longitude: 10 });
+        await database.insertInto('smart_search').values({ assetId: asset.id, embedding }).execute();
+        await logins.setAddedBy(asset.id, addedById);
+        if (face) {
+          const person = face.name === undefined ? undefined : await ctx.newPerson({ ownerId: owner.id, ...face });
+          await ctx.newAssetFace({ assetId: asset.id, personGroupId: person?.person.personGroupId });
+        }
+        return asset.id;
+      };
+      await add('unnamed', owner.id, { name: '' });
+      await add('nobody', login.id, {});
+      await add('locked', owner.id, { name: '' }, AssetVisibility.Locked);
+      await add('no face', login.id);
+      const queryAssetId = await add('named', owner.id, { name: 'Ann' });
+      return { world, queryAssetId };
+    };
+
+    it.each(Object.keys(surfaces))('lists for a login what it lists for the owner: %s', async (surface) => {
+      const { world, queryAssetId } = await library();
+      // An unlocked owner also finds locked photos. The logins stay unlocked: their PIN code must not matter.
+      await database.updateTable('session').set({ pinExpiresAt: null }).where('userId', '=', world.owner.id).execute();
+      const run = async (actor: Actor, filter: Filter) => {
+        const auth = await world.enter(actor, Permission.AssetRead);
+        const countries = await surfaces[surface](world, auth, queryAssetId, filter);
+        return countries.toSorted();
+      };
+      for (const actor of ['owner', ...LOGINS] as Actor[]) {
+        expect(await run(actor, { hasUnidentifiedPeople: true }), actor).toEqual(['nobody', 'unnamed']);
+        const both = { hasUnidentifiedPeople: true, addedById: world.login.id };
+        expect(await run(actor, both), actor).toEqual(['nobody']);
+        expect(await run(actor, {}), actor).toEqual(['named', 'no face', 'nobody', 'unnamed']);
+      }
+    });
+
+    it('keeps the locked folder closed to a login', async () => {
+      const { world } = await library();
+      const dto = { hasUnidentifiedPeople: true, visibility: AssetVisibility.Locked };
+      const locked = async (actor: Actor) => {
+        const auth = await world.enter(actor, Permission.AssetRead);
+        const timeline = world.ctx.getService(TimelineService);
+        const search = world.ctx.getService(SearchService);
+        const buckets = await timeline.getTimeBuckets(auth, dto).catch(() => 'refused' as const);
+        const found = await search.searchMetadata(auth, { size: 100, ...dto }).catch(() => 'refused' as const);
+        return [
+          buckets === 'refused' ? buckets : buckets.reduce((sum, { count }) => sum + count, 0),
+          found === 'refused' ? found : found.assets.items.length,
+        ];
+      };
+      expect(await locked('owner')).toEqual([1, 1]);
+      for (const actor of LOGINS) {
+        expect(await locked(actor), actor).toEqual(['refused', 'refused']);
+      }
     });
   });
 

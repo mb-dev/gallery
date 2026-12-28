@@ -3,6 +3,7 @@ import type { AssetAspectClass } from 'src/enum.js';
 import { addedByCondition } from 'src/gallery/utils/added-by.js';
 import { ASPECT_CLASS_QUALIFIED_SQL } from 'src/gallery/utils/aspect-class-sql.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { hasUnidentifiedPeople, type UnidentifiedPeopleViewer } from 'src/gallery/utils/unidentified-people.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
 import { searchAssetBuilderLegacy } from 'src/utils/database.js';
@@ -24,6 +25,8 @@ scope (owner / space / visibility) is NOT part of it; each caller keeps its own.
 - aspectClasses: any of the classes; an empty list means "no filter". An asset without dimensions has no class.
 - addedById: the login that added it. Only in the caller's own library (`addedByOwnerId`, from resolveViewerScope): who
   added what to another account's library is not the viewer's business, so without it the filter matches nothing.
+- hasUnidentifiedPeople: a face the viewer has no name for; only `true` filters. The one filter whose answer depends on
+  who asks, so the caller's `authUserId`, spaces and albums come with it (`UnidentifiedPeopleViewer`).
 
 `searchAssetBuilderLegacy` itself is upstream and untouched (fileCreatedAt, inclusive bound, exact
 rating unless `ratingIsMinimum`); see specs/2026-07-23-search-v3-coexistence-design.md.
@@ -40,6 +43,7 @@ export interface AssetFilter {
   rating?: number | null;
   aspectClasses?: AssetAspectClass[];
   addedById?: string;
+  hasUnidentifiedPeople?: boolean;
 }
 
 type AddedByScope = Pick<ViewerScope, 'addedByOwnerId'>;
@@ -56,7 +60,27 @@ export const assetFilterKeys = [
   'rating',
   'aspectClasses',
   'addedById',
+  'hasUnidentifiedPeople',
 ] as const satisfies (keyof AssetFilter)[];
+
+/**
+Whether a query without a date window or an early stop reads most of its scope. Not when the chosen people or the caller's
+favorites leave a few assets: testing those costs milliseconds, collecting a large space's assets over 100 ms.
+*/
+export const readsWholeScope = (options: {
+  personIds?: string[];
+  identityIds?: string[];
+  spacePersonIds?: string[];
+  isFavorite?: boolean | null;
+}) =>
+  !options.personIds?.length &&
+  !options.identityIds?.length &&
+  !options.spacePersonIds?.length &&
+  options.isFavorite !== true;
+
+/** Whether a place, camera, date, rating, shape or tag filter leaves part of a scope, which is quicker to test than to collect. */
+export const isNarrowed = (options: AssetFilter & { tagIds?: string[] | null }) =>
+  options.tagIds !== undefined || assetFilterKeys.some((key) => options[key] !== undefined);
 
 const exifColumns = ['country', 'state', 'city', 'make', 'model', 'lensModel'] as const;
 
@@ -69,7 +93,7 @@ export const aspectClassCondition = (classes: readonly AssetAspectClass[]) =>
 
 /** One condition per active filter, minus the `exclude`d keys (a facet listing its own values). */
 export function assetFilterConditions(
-  filter: AssetFilter & AddedByScope,
+  filter: AssetFilter & AddedByScope & UnidentifiedPeopleViewer,
   exclude: readonly (keyof AssetFilter)[] = [],
 ): Expression<SqlBool>[] {
   const f = without(filter, ...exclude);
@@ -107,13 +131,17 @@ export function assetFilterConditions(
     conditions.push(addedByCondition(f.addedById, filter.addedByOwnerId));
   }
 
+  if (f.hasUnidentifiedPeople) {
+    conditions.push(hasUnidentifiedPeople(filter));
+  }
+
   return conditions;
 }
 
 /** Applies {@link assetFilterConditions} to a query that has `asset` in scope. */
 export function withAssetFilter<T extends SelectQueryBuilder<DB, any, any>>(
   qb: T,
-  filter: AssetFilter & AddedByScope,
+  filter: AssetFilter & AddedByScope & UnidentifiedPeopleViewer,
   exclude?: readonly (keyof AssetFilter)[],
 ): T {
   let query: SelectQueryBuilder<DB, any, any> = qb;
@@ -134,11 +162,13 @@ export function searchAssetBuilderWithLocalTaken(
   kysely: Kysely<DB>,
   options: AssetSearchBuilderOptions &
     Pick<ViewerScope, 'upstreamTakenRange' | 'addedByOwnerId'> &
-    Pick<AssetFilter, 'aspectClasses' | 'addedById'>,
+    Pick<AssetFilter, 'aspectClasses' | 'addedById' | 'hasUnidentifiedPeople'>,
 ) {
   const libraryView = { ...options, callerId: options.authUserId };
   const { aspectClasses, addedById, addedByOwnerId } = options;
-  const galleryFilter = { aspectClasses, addedById, addedByOwnerId };
+  const { hasUnidentifiedPeople, authUserId, spaceId, timelineSpaceIds, albumIds } = options;
+  const viewer = { authUserId, spaceId, timelineSpaceIds, albumIds };
+  const galleryFilter = { aspectClasses, addedById, addedByOwnerId, hasUnidentifiedPeople, ...viewer };
   if (options.upstreamTakenRange) {
     return withLibraryView(withAssetFilter(searchAssetBuilderLegacy(kysely, options), galleryFilter), libraryView);
   }

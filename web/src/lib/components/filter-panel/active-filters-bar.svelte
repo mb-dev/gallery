@@ -11,6 +11,7 @@
     mdiAccount,
     mdiAccountOutline,
     mdiAccountPlusOutline,
+    mdiAccountQuestionOutline,
     mdiCalendar,
     mdiCalendarRange,
     mdiCamera,
@@ -125,6 +126,14 @@
     for (const personId of filters.personIds) {
       const name = personNames?.get(personId) ?? personId;
       result.push({ type: 'person', id: personId, icon: mdiAccount, label: name });
+    }
+
+    if (filters.hasUnidentifiedPeople === true) {
+      result.push({
+        type: 'unidentifiedPeople',
+        icon: mdiAccountQuestionOutline,
+        labelKey: 'filter_unidentified_people',
+      });
     }
 
     // Location chip (city + state + country fold into ONE chip — getActiveFilterCount already

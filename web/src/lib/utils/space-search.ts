@@ -1,6 +1,7 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { applyAddedBy } from '#lib/gallery/filter-panel/added-by.ts';
 import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
+import { applyUnidentifiedPeople } from '#lib/gallery/filter-panel/unidentified-people.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetOrder,
@@ -61,6 +62,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
   isInAlbum: 'sent',
   aspectClasses: 'sent',
   addedById: 'sent',
+  hasUnidentifiedPeople: 'sent',
   sortOrder: 'sent',
   // SmartSearchDto exposes neither field. Both are unindexed leading-wildcard `ilike` scans that
   // upstream only put on MetadataSearchDto; adding them to smart search is a perf decision, not
@@ -144,6 +146,7 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
   }
   applyAspectClasses(params, filters.aspectClasses);
   applyAddedBy(params, filters.addedById);
+  applyUnidentifiedPeople(params, filters.hasUnidentifiedPeople);
   const context = buildFilterContext(filters);
   if (context?.takenAfter) {
     params.takenAfter = context.takenAfter;
@@ -212,5 +215,6 @@ export function mapSmartSearchFacetsToFilterSuggestions(
     hasAssetsInAlbum: facets.hasAssetsInAlbum,
     hasAssetsNotInAlbum: facets.hasAssetsNotInAlbum,
     aspectClasses: facets.aspectClasses,
+    hasUnidentifiedPeople: facets.hasUnidentifiedPeople,
   };
 }

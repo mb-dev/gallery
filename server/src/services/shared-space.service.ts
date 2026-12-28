@@ -1760,6 +1760,7 @@ export class SharedSpaceService extends BaseService {
       aspectClasses: dto.aspectClasses,
       addedById: dto.addedById,
       addedByOwnerId: scope.addedByOwnerId,
+      hasUnidentifiedPeople: dto.hasUnidentifiedPeople,
       make: dto.make,
       model: dto.model,
       rating: dto.rating,
