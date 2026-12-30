@@ -16,10 +16,12 @@ import { GalleryPeopleController } from 'src/gallery/controllers/gallery-people.
 import { GallerySearchController } from 'src/gallery/controllers/gallery-search.controller.js';
 import { GalleryServerController } from 'src/gallery/controllers/gallery-server.controller.js';
 import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-space-person.controller.js';
+import { GalleryTagController } from 'src/gallery/controllers/gallery-tag.controller.js';
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
 import { TagOverviewController } from 'src/gallery/controllers/tag-overview.controller.js';
+import { AlbumTagRepository } from 'src/gallery/repositories/album-tag.repository.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -52,6 +54,7 @@ import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
+import { GalleryTagService } from 'src/gallery/services/gallery-tag.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
@@ -112,6 +115,7 @@ export const galleryControllers = [
   GalleryAlbumController,
   GallerySearchController,
   GalleryServerController,
+  GalleryTagController,
   GalleryTimelineController,
   SpatialSceneAdminController,
   TagOverviewController,
@@ -152,6 +156,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  AlbumTagRepository,
 ];
 
 export const galleryServices = [
@@ -170,6 +175,7 @@ export const galleryServices = [
   GalleryRawUploadService,
   GallerySearchService,
   GalleryStackService,
+  GalleryTagService,
   LibraryManifestService,
   PersonCoverService,
   PetDetectionService,

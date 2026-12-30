@@ -46,3 +46,19 @@ export class TagOverviewResponseDto extends createZodDto(
     })
     .meta({ id: 'TagOverviewResponseDto' }),
 ) {}
+
+// Tags on albums (specs/2026-12-30-album-tags-design.md), beside Immich's TagsForAssets and TagBulkAssets.
+
+export class TagAlbumsResponseDto extends createZodDto({
+  tagId: z.uuidv4().describe('Tag ID'),
+  albumIds: z.array(z.uuidv4()).describe('Albums the tag itself is on, not those of the tags below it'),
+}) {}
+
+export class TagBulkAlbumsDto extends createZodDto({
+  tagIds: z.array(z.uuidv4()).describe('Tag IDs'),
+  albumIds: z.array(z.uuidv4()).describe('Album IDs'),
+}) {}
+
+export class TagBulkAlbumsResponseDto extends createZodDto({
+  count: z.int().describe('Number of albums tagged/untagged'),
+}) {}
