@@ -170,7 +170,7 @@ public struct ListPhotosGrid: View {
   }
 
   /// One host for the page, its content set again with each update.
-  private final class TopHost {
+  @MainActor private final class TopHost {
     private var host: UIHostingController<AnyView>?
     var view: UIView? { host?.view }
 
