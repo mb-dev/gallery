@@ -82,6 +82,8 @@ public struct ListPhotosGrid: View {
   /// Above the first photo, and up with them.
   private let top: AnyView?
   @State private var topHost = TopHost()
+  /// The bar over a selection. Nil: nothing can be selected but in the list's search.
+  private let selectionBar: ((TimelineModel) -> AnyView)?
   /// Made once, whatever the page around it does.
   @State private var photos: ListPhotos?
   @State private var grid: TimelineModel?
@@ -92,6 +94,7 @@ public struct ListPhotosGrid: View {
   @Environment(\.shellPlace) private var shellPlace
   @Environment(\.accent) private var accent
   @Environment(\.isColorful) private var isColorful
+  @Environment(ShellContext.self) private var shell: ShellContext?
 
   /// The shell's place the page stands in.
   private var place: String { fixedPlace ?? shellPlace }
@@ -102,12 +105,13 @@ public struct ListPhotosGrid: View {
   public init(
     _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String?, key: AnyHashable? = nil,
     empty: (symbol: String, title: String, text: String)? = nil, top: AnyView? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
-    open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
+    selectionBar: ((TimelineModel) -> AnyView)? = nil, open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
     self.source = source
     self.key = key
     self.empty = empty
     self.top = top
+    self.selectionBar = selectionBar
     self.pictures = pictures
     fixedPlace = place
     self.made = made
@@ -133,7 +137,16 @@ public struct ListPhotosGrid: View {
             }
           }
         }
+        // While searching, search stands the bar above its field.
+        if isSelecting, let selectionBar { selectionBar(grid) }
       }
+    }
+    .navigationBarBackButtonHidden(isSelecting)
+    .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+    .onChange(of: shell?.readOnly ?? false) { _, on in
+      guard selectionBar != nil, let grid else { return }
+      grid.selectable = !on
+      if on { grid.view?.clearSelection() }
     }
     .onAppear {
       let photos = photos ?? ListPhotos(source())
@@ -147,6 +160,18 @@ public struct ListPhotosGrid: View {
     .toolbar {
       // While searching, the count of the results where the name was.
       if let search = grid?.searchHeader { ToolbarItem(placement: .principal) { search(.bar(nil)) } }
+      if isSelecting, let grid {
+        ToolbarItem(placement: .topBarLeading) {
+          Button(tr(S.deselect_all), systemImage: "xmark") { grid.view?.clearSelection() }
+            .keyboardShortcut(.cancelAction).accessibilityIdentifier("clear-selection")
+        }
+        ToolbarItem(placement: .principal) {
+          Text(tr(S.selected_count, ["count": .number(grid.selected)])).font(.headline).accessibilityAddTraits(.isHeader)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
+        }
+      }
     }
     .onChange(of: key) { replace() }
     .task(id: Running(background: phase == .background, photos: photos.map(ObjectIdentifier.init))) {
@@ -187,6 +212,8 @@ public struct ListPhotosGrid: View {
       return Double(host?.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).height ?? 0)
     }
   }
+  /// On a page with a bar of its own for it. While searching, search shows the count and the bar.
+  private var isSelecting: Bool { selectionBar != nil && grid?.selecting == true && grid?.searchHeader == nil }
 
   private struct Running: Hashable {
     let background: Bool
@@ -203,13 +230,15 @@ public struct ListPhotosGrid: View {
 
   private func make(_ photos: ListPhotos) -> TimelineModel {
     let grid = TimelineModel(pictures.thumbs, details: pictures, strings: tr, words: DateText(locale: tr.locale.locale))
-    grid.selectable = false
+    grid.selectable = selectionBar != nil && shell?.readOnly != true
     grid.update(photos.index, fresh: true)
     pictures.listen(grid) { [weak grid] in grid?.detailsChanged() }
     photos.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }
     grid.onOpen = { [weak grid, open] key, rect in
       if let grid, let view = grid.view { open(key, rect, view, grid) }
     }
+    // Made with the grid: the first selection, which makes the bar appear, would pass before its model listens.
+    _ = selectionBar?(grid)
     return grid
   }
 }
