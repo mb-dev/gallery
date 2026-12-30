@@ -4,6 +4,7 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetType, AssetVisibility, MemoryType } from 'src/enum.js';
+import { isAiStarredCondition } from 'src/gallery/utils/ai-star.js';
 import type { YearMonthDay } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
@@ -42,6 +43,7 @@ export interface MemoryPeriodAsset {
 /** What choosing the photos of a "N years ago" card looks at. */
 export interface OnThisDayAsset extends MemoryAsset {
   isFavorite: boolean;
+  isAiStarred: boolean;
   hasNamedPerson: boolean;
   /** The memory reads leave these out (`MemoryRepository.search`). */
   hasHiddenPerson: boolean;
@@ -236,10 +238,11 @@ export class MemoryRuleAssetRepository {
         'asset_quality.sharpness',
         eb.fn.coalesce('asset_quality.isScreenshot', sql.lit(false)).as('isScreenshot'),
         favoriteExistsFor(eb, ownerId).as('isFavorite'),
+        isAiStarredCondition().as('isAiStarred'),
         hasPerson(eb, false).as('hasNamedPerson'),
         hasPerson(eb, true).as('hasHiddenPerson'),
       ])
-      .$narrowType<{ isFavorite: boolean; hasNamedPerson: boolean; hasHiddenPerson: boolean }>()
+      .$narrowType<{ isFavorite: boolean; isAiStarred: boolean; hasNamedPerson: boolean; hasHiddenPerson: boolean }>()
       .where(sql`(asset."localDateTime" at time zone 'UTC')::date`, '=', sql`make_date(${year}, ${month}, ${day})`)
       .where('asset.ownerId', '=', ownerId)
       .where('asset.visibility', '=', AssetVisibility.Timeline)

@@ -126,6 +126,13 @@ select
   ) as "isFavorite",
   exists (
     select
+    from
+      "asset_ai_star"
+    where
+      "asset_ai_star"."assetId" = "asset"."id"
+  ) as "isAiStarred",
+  exists (
+    select
       1 as "one"
     from
       "asset_face"

@@ -100,6 +100,7 @@ describe('on-this-day highlights', () => {
         { assetId: theirs, userId: other.id },
       ])
       .execute();
+    await ctx.database.insertInto('asset_ai_star').values({ assetId: stranger }).execute();
     await ctx.newAssetFace({ assetId: face, personGroupId: named.personGroupId });
     await ctx.newAssetFace({ assetId: stranger, personGroupId: nameless.personGroupId });
     await ctx.newAssetFace({ assetId: unseen, personGroupId: hidden.personGroupId });
@@ -112,6 +113,7 @@ describe('on-this-day highlights', () => {
       .getOnThisDayAssets(user.id, { year: 2020, month: 6, day: 15 });
     const nothing = {
       isFavorite: false,
+      isAiStarred: false,
       hasNamedPerson: false,
       hasHiddenPerson: false,
       isScreenshot: false,
@@ -122,7 +124,7 @@ describe('on-this-day highlights', () => {
       { ...nothing, id: favorite, isFavorite: true, sharpness: 120 },
       { ...nothing, id: theirs, isScreenshot: true, sharpness: 80 },
       { ...nothing, id: face, hasNamedPerson: true },
-      { ...nothing, id: stranger },
+      { ...nothing, id: stranger, isAiStarred: true },
       { ...nothing, id: unseen, hasHiddenPerson: true },
       { ...nothing, id: last },
     ]);

@@ -6,6 +6,7 @@ const photo = (id: string, time: string, facts: Partial<OnThisDayAsset> = {}): O
   id,
   localDateTime: new Date(`2020-06-15T${time.padEnd(8, ':00')}Z`),
   isFavorite: false,
+  isAiStarred: false,
   hasNamedPerson: false,
   hasHiddenPerson: false,
   isScreenshot: false,
@@ -44,6 +45,30 @@ describe('pickDayHighlights', () => {
     );
     expect(picked).toHaveLength(DAY_HIGHLIGHTS_CAP);
     expect(picked).toEqual(expect.arrayContaining(['p4', 'p5', 'p6', 'p7']));
+  });
+
+  it('takes AI stars after the favorites, before everything else', () => {
+    const first = Array.from({ length: 9 }, (_, index) => `p${index}`);
+    const day = spread(40, (index) => ({
+      isFavorite: index < 6,
+      isAiStarred: index >= 6 && index < 9,
+      hasNamedPerson: index >= 9,
+      sharpness: index < 9 ? 1 : 900,
+    }));
+    expect(pickDayHighlights(day)).toEqual([...first, expect.any(String)]);
+    // With enough favorites, no star gets in.
+    const picked = pickDayHighlights(spread(40, (index) => ({ isFavorite: index < 12, isAiStarred: index >= 12 })));
+    expect(picked.every((id) => Number(id.slice(1)) < 12)).toBe(true);
+  });
+
+  it('shows the starred shot of a moment', () => {
+    const picked = pickDayHighlights([
+      photo('sharp', '10:00:00', { sharpness: 900, hasNamedPerson: true }),
+      photo('starred', '10:00:20', { sharpness: 100, isAiStarred: true }),
+      photo('noon', '12:00'),
+      photo('evening', '19:00'),
+    ]);
+    expect(picked).toEqual(['starred', 'noon', 'evening']);
   });
 
   it('spreads the favorites when there are more than fit', () => {

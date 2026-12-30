@@ -22,6 +22,7 @@ const byQuality = (group: OnThisDayAsset[]) => {
   return (left: OnThisDayAsset, right: OnThisDayAsset) =>
     Number(left.hasHiddenPerson) - Number(right.hasHiddenPerson) ||
     Number(right.isFavorite) - Number(left.isFavorite) ||
+    Number(right.isAiStarred) - Number(left.isAiStarred) ||
     Number(right.hasNamedPerson) - Number(left.hasNamedPerson) ||
     (right.sharpness ?? middle) - (left.sharpness ?? middle) ||
     byTime(left, right);
@@ -76,8 +77,8 @@ const bestAcrossDay = (
 };
 
 /**
-The photos of one past day worth a card, in time order: the best of each moment, favorites first, the rest spread over
-the day. Screenshots are left out unless they are a favorite.
+The photos of one past day worth a card, in time order: the best of each moment, favorites first, then AI stars, the rest
+spread over the day. Screenshots are left out unless they are a favorite.
 */
 export const pickDayHighlights = (assets: OnThisDayAsset[]): string[] => {
   const day = assets.toSorted(byTime);
@@ -86,7 +87,11 @@ export const pickDayHighlights = (assets: OnThisDayAsset[]): string[] => {
 
   const moments = bestOfEachMoment(photos);
   const chosen = new Set<OnThisDayAsset>();
-  const firstToLast = [({ isFavorite, hasHiddenPerson }: OnThisDayAsset) => isFavorite && !hasHiddenPerson, () => true];
+  const firstToLast = [
+    ({ isFavorite, hasHiddenPerson }: OnThisDayAsset) => isFavorite && !hasHiddenPerson,
+    ({ isAiStarred, hasHiddenPerson }: OnThisDayAsset) => isAiStarred && !hasHiddenPerson,
+    () => true,
+  ];
   for (const isNext of firstToLast) {
     const next = moments.filter((asset) => !chosen.has(asset) && isNext(asset));
     for (const asset of bestAcrossDay(next, DAY_HIGHLIGHTS_CAP - chosen.size, compare)) {
