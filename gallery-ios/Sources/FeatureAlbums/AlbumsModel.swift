@@ -179,6 +179,12 @@ public final class AlbumsModel {
     await tags
   }
 
+  /// The albums the user's tag of this path finds, those with the newest photo first, whatever the list's own order.
+  public func tagged(_ path: String) -> [Album] {
+    guard let tags = tags.now, let tag = tags.tags.first(where: { $0.value == path }) else { return [] }
+    return sortAlbums(ordered.filter { tags.finds(tag.id, $0.id) }, AlbumSort())
+  }
+
   public func access(_ operation: AlbumOperation, _ album: Album) -> AlbumAccess { albumAccess(operation, album.role, status.context) }
 
   public var canCreate: AlbumAccess { status.context.readOnly ? .hidden : status.context.isOnline ? .allowed : .offline }

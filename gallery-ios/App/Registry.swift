@@ -175,7 +175,7 @@ enum Registry {
             list(main, nil, opening: ViewerOpening(ActionPlace(.place))) { viewer in PlaceTimeline(viewer: viewer, city: city) }
           })
         case let .tags(path): AnyView(TagsPage(f.tags, path: path, thumbs: main.pictures.thumbs) { nav.open($0) })
-        case let .tag(path, ids): AnyView(tag(main, f, path, ids))
+        case let .tag(path, ids): AnyView(TagPhotos(main: main, f: f, path: path, ids: ids))
         case .map, .mapAt:
           AnyView(MapPage(f.map, whereabouts: f.whereabouts, at: route.coordinate) { bounds in
             let options = f.map.options, places = f.map.places
@@ -230,13 +230,24 @@ enum Registry {
   }
 
   /// A tag's photos, which the server names: the last it named at once, and without it.
-  private static func tag(_ main: MainModel, _ f: Features, _ path: String, _ ids: [RemoteId]) -> some View {
-    let timelines = main.core.library.timelines, calls = f.tagCalls, tags = f.tags
-    return TagPage(path) {
-      ListPhotosGrid(
-        { timelines.named(kept: { await calls.keptPhotos(path) }) { try await calls.photos(path, ids: tags.ids(path, or: ids)) } },
-        main.pictures, place: nil, made: { f.tagPhotos = $0 }
-      ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place))) }
+  private struct TagPhotos: View {
+    let main: MainModel
+    let f: Features
+    let path: String
+    let ids: [RemoteId]
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+      let timelines = main.core.library.timelines, calls = f.tagCalls, tags = f.tags, nav = main.nav
+      let albums = f.albums.list.tagged(path)
+      TagPage(path) {
+        ListPhotosGrid(
+          { timelines.named(kept: { await calls.keptPhotos(path) }) { try await calls.photos(path, ids: tags.ids(path, or: ids)) } },
+          main.pictures, place: nil,
+          top: albums.isEmpty ? nil : AnyView(TaggedAlbums(f.albums, albums) { nav.open(.album($0)) }), made: { f.tagPhotos = $0 }
+        ) { key, rect, _, grid in f.show(key, rect, over: grid, opening: ViewerOpening(ActionPlace(.place))) }
+      }
+      .task(id: phase == .background) { if phase != .background { await f.albums.list.run() } }
     }
   }
 

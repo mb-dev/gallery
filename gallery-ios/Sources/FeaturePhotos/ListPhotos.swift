@@ -79,6 +79,9 @@ public struct ListPhotosGrid: View {
   private let key: AnyHashable?
   /// What it says while it has no photos: a symbol, a title and a line.
   private let empty: (symbol: String, title: String, text: String)?
+  /// Above the first photo, and up with them.
+  private let top: AnyView?
+  @State private var topHost = TopHost()
   /// Made once, whatever the page around it does.
   @State private var photos: ListPhotos?
   @State private var grid: TimelineModel?
@@ -87,6 +90,8 @@ public struct ListPhotosGrid: View {
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
   @Environment(\.shellPlace) private var shellPlace
+  @Environment(\.accent) private var accent
+  @Environment(\.isColorful) private var isColorful
 
   /// The shell's place the page stands in.
   private var place: String { fixedPlace ?? shellPlace }
@@ -96,12 +101,13 @@ public struct ListPhotosGrid: View {
   /// `key` reads another list into the same grid (the map's, as it moves), the last photos shown until the new ones are read.
   public init(
     _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String?, key: AnyHashable? = nil,
-    empty: (symbol: String, title: String, text: String)? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
+    empty: (symbol: String, title: String, text: String)? = nil, top: AnyView? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
     open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
     self.source = source
     self.key = key
     self.empty = empty
+    self.top = top
     self.pictures = pictures
     fixedPlace = place
     self.made = made
@@ -111,7 +117,7 @@ public struct ListPhotosGrid: View {
   public var body: some View {
     ZStack {
       if let grid, let photos {
-        TimelineLayers(grid, head: 8, foot: Approved.Shell.foot, overviewHead: 8, rtl: direction == .rightToLeft)
+        TimelineLayers(grid, head: 8, foot: Approved.Shell.foot, overviewHead: 8, rtl: direction == .rightToLeft) { place(top, in: $0, searching: grid.isSearching) }
         // While searching the grid is search's, which says when nothing matches.
         if !grid.isSearching {
           switch photos.state {
@@ -145,6 +151,40 @@ public struct ListPhotosGrid: View {
     .onChange(of: key) { replace() }
     .task(id: Running(background: phase == .background, photos: photos.map(ObjectIdentifier.init))) {
       if phase != .background { await photos?.run() }
+    }
+  }
+
+  /// In the grid's own scrolling, so that a swipe up or down that starts on it moves the photos (as a space's shelf). Not in
+  /// SwiftUI's tree there, so it is given what it reads from the environment.
+  private func place(_ top: AnyView?, in view: GridView, searching: Bool) {
+    guard let top, !searching else {
+      if view.banner === topHost.view { view.banner = nil }
+      return
+    }
+    let height = topHost.show(
+      AnyView(
+        top.environment(\.strings, tr).environment(\.accent, accent).environment(\.isColorful, isColorful)
+          .environment(\.layoutDirection, direction).tint(accent.color)))
+    if view.bannerHeight != height { view.bannerHeight = height }
+    if view.banner !== topHost.view { view.banner = topHost.view }
+  }
+
+  /// One host for the page, its content set again with each update.
+  private final class TopHost {
+    private var host: UIHostingController<AnyView>?
+    var view: UIView? { host?.view }
+
+    /// Its height.
+    func show(_ content: AnyView) -> Double {
+      if let host {
+        host.rootView = content
+      } else {
+        let made = UIHostingController(rootView: content)
+        made.view.backgroundColor = .clear
+        made.safeAreaRegions = []
+        host = made
+      }
+      return Double(host?.sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).height ?? 0)
     }
   }
 

@@ -135,6 +135,8 @@ fun ListPage(
   empty: String = tr(S.nothing_here_yet),
   /** Over the dock, whose Search searches the list. */
   docked: Boolean = false,
+  /** Above the first photo, and up with them. */
+  above: (@Composable () -> Unit)? = null,
 ) {
   val state by model.state.collectAsStateWithLifecycle()
   val content = ListPageModel.content(state)
@@ -192,7 +194,7 @@ fun ListPage(
         timeline, list, made.grid, list = model.scope, modifier = Modifier.fillMaxSize().testTag("grid"), room = room,
         options = TimelineOptions(rules = MarkRules.of(model.scope), isSelectable = chosen != null), facts = facts, listener = listener, hold = isCovered,
         selection = onGrid ?: GridSelection.None, selectionVersion = selected.version,
-        lane = if (isTrash && context.trashDays != null && snapshot != null) ({ TrashNote(context.trashDays) }) else null,
+        lane = if (isTrash && context.trashDays != null && snapshot != null) ({ TrashNote(context.trashDays) }) else above,
       )
     }
     when (content) {

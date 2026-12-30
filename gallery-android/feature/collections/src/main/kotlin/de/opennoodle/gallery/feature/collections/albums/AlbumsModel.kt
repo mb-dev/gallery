@@ -44,6 +44,12 @@ internal fun CollectionsPort.albumTags(context: Flow<CollectionContext>): Flow<A
   .flatMapLatest { on -> if (on) lists.albumTags.state.map { it.value }.distinctUntilChanged().map { all -> all?.let(::AlbumTags) } else flowOf(null) }
   .onStart { emit(null) }
 
+/** The albums the viewer's tag of this [path] finds, those with the newest photo first, whatever the list's own order. */
+fun CollectionsPort.tagged(path: String, context: Flow<CollectionContext>): Flow<List<Album>> = combine(albums, albumTags(context)) { albums, tags ->
+  val tag = tags?.tags?.firstOrNull { it.value == path } ?: return@combine emptyList()
+  sortAlbums(albums.filter { tags.finds(tag.id, it.id) }, AlbumSortMode.MostRecent)
+}.distinctUntilChanged()
+
 @Immutable
 class AlbumsState(
   /** Null while nothing is read. */

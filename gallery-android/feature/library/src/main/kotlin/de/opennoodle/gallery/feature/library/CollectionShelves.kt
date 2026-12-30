@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Album
@@ -59,15 +60,31 @@ fun albumsShelf(albums: Flow<List<Album>>, pictures: LibraryPictures, all: Route
     ShelfTitle(tr(S.albums), action = all?.let { tr(S.all) }) { all?.let(scope.open) }
     LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       items(known.take(SHELF), { it.id.toString() }) { album ->
-        val count = tr(S.items_count, "count" to album.photos)
-        Column(Modifier.width(if (scope.isWide) 196.dp else 150.dp)) {
-          Card("album:${album.id}", "${album.name}, $count", Modifier.fillMaxWidth().aspectRatio(1f), { scope.open(Route.Album(album.id)) }) {
-            Cover(album.cover, pictures, Modifier.fillMaxSize())
-          }
-          Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          Text(count, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
+        AlbumOnShelf(album, if (scope.isWide) 196.dp else 150.dp, pictures, scope.open)
       }
+    }
+  }
+}
+
+@Composable
+private fun AlbumOnShelf(album: Album, width: Dp, pictures: LibraryPictures, open: (Route) -> Unit) {
+  val count = tr(S.items_count, "count" to album.photos)
+  Column(Modifier.width(width)) {
+    Card("album:${album.id}", "${album.name}, $count", Modifier.fillMaxWidth().aspectRatio(1f), { open(Route.Album(album.id)) }) {
+      Cover(album.cover, pictures, Modifier.fillMaxSize())
+    }
+    Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(count, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+  }
+}
+
+/** The albums a tag is on, in one row above the tag's photos (`TaggedAlbums.svelte`). */
+@Composable
+fun TaggedAlbums(albums: List<Album>, pictures: LibraryPictures, open: (Route) -> Unit) {
+  Column(Modifier.testTag("tagged-albums").padding(bottom = 12.dp)) {
+    Text(tr(S.albums), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      items(albums, { it.id.toString() }) { AlbumOnShelf(it, 116.dp, pictures, open) }
     }
   }
 }

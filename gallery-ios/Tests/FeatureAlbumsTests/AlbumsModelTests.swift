@@ -265,6 +265,10 @@ struct AlbumsModelTests {
       model.tag = trips.id
       #expect(model.shown.map(\.name) == ["Lisbon", "Alps"])
       #expect(model.ordered.count == 3, "the Library's shelf shows all")
+      model.choose(.title)
+      #expect(model.tagged("Trips").map(\.name) == ["Lisbon", "Alps"], "a tag's page: its albums and those of the tags below it, the newest first")
+      #expect(model.tagged("Photos only").isEmpty && model.tagged("Nobody's").isEmpty)
+      model.choose(.mostRecent)
       model.query = "lisb"
       #expect(model.shown.map(\.name) == ["Lisbon"], "with the search")
       model.show(home.id)

@@ -152,6 +152,18 @@ class AlbumsModelTest {
   }
 
   @Test
+  fun `a tag's page has its albums and those of the tags below it, the newest first`() = runTest(UnconfinedTestDispatcher()) {
+    val collections = FakeCollections().apply {
+      albumList.value = listOf(album("Alps", lastAt = 10), album("Lisbon", lastAt = 20), album("Garden"))
+      albumTags.set(listOf(tag("Trips", "Lisbon"), tag("Trips/Ski", "Alps"), tag("Photos only")))
+    }
+    suspend fun on(path: String, tags: Boolean = true) = collections.tagged(path, MutableStateFlow(context(tags = tags))).first { it.isNotEmpty() == (tags && path == "Trips") }.map { it.name }
+    assertEquals(listOf("Lisbon", "Alps"), on("Trips"))
+    assertEquals(emptyList<String>(), on("Photos only"))
+    assertEquals("tags are off", emptyList<String>(), on("Trips", tags = false))
+  }
+
+  @Test
   fun `without tags turned on there are none, and the list is as it was`() = runTest(UnconfinedTestDispatcher()) {
     val collections = FakeCollections().apply {
       albumList.value = listOf(album("Alps"))

@@ -35,7 +35,9 @@ import de.opennoodle.gallery.feature.places.PlacesShelf
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import de.opennoodle.gallery.feature.library.TaggedAlbums
 import de.opennoodle.gallery.feature.library.TagsPage
+import de.opennoodle.gallery.feature.collections.albums.tagged
 import de.opennoodle.gallery.feature.library.isOffered
 import de.opennoodle.gallery.feature.library.scope
 import de.opennoodle.gallery.feature.people.PeopleShelf
@@ -85,7 +87,11 @@ internal fun LibraryDestination(route: Route, core: AppCore, readOnly: Boolean, 
     is Route.Tags -> TagsPage(core.tags, route.path, core.libraryPictures, open, leave, search = core.listSearch)
     is Route.Tag -> {
       val model = rememberListPage(core, TagScope(route.path, route.ids).scope)
-      ListPage(TagEntry.nameOf(route.path), model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, null, null, readOnly, open), leave, docked = true)
+      val albums by remember(core, route.path) { core.collections.tagged(route.path, core.collectionContext) }.collectAsStateWithLifecycle(emptyList())
+      ListPage(
+        TagEntry.nameOf(route.path), model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, null, null, readOnly, open), leave, docked = true,
+        above = if (albums.isEmpty()) null else ({ TaggedAlbums(albums, core.libraryPictures, open) }),
+      )
     }
     is Route.DeviceAlbum -> {
       val albums by core.library.deviceAlbums.collectAsStateWithLifecycle()
