@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.PagePlace
 import de.opennoodle.gallery.core.api.SearchSettings
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -25,12 +26,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -69,6 +72,8 @@ class SearchModel(
   /** The scope's options read ahead ([de.opennoodle.gallery.core.rest.search.SearchWarmUp]). */
   warmed: Options? = null,
   private val zone: ZoneId = ZoneId.systemDefault(),
+  /** Hearts given and taken while this is open ([de.opennoodle.gallery.core.api.AssetMutationsPort.favorites]). */
+  favorites: Flow<Mutation.SetFavorite> = emptyFlow(),
 ) : AutoCloseable {
   private val work = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[kotlinx.coroutines.Job]))
   val core = SearchCore(scope, server, work, initial, today, zone, timing, warmed)
@@ -128,6 +133,7 @@ class SearchModel(
         now?.close()
       }
     }
+    work.launch { favorites.collect { _index.value?.favorite(it.assets, it.favorite) } }
   }
 
   fun update(change: (SearchState) -> SearchState) = core.update(change)
