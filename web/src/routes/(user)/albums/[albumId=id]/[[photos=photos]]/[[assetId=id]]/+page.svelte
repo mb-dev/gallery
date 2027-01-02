@@ -26,6 +26,7 @@
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import AlbumTagChips from '#lib/gallery/album/AlbumTagChips.svelte';
+  import { createAlbumWithSpaceAccess } from '#lib/gallery/album/album-space-access.svelte.ts';
   import FilteredEmptyState from '#lib/gallery/filtered-timeline/FilteredEmptyState.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
@@ -85,7 +86,7 @@
   let { params }: PageProps = $props();
 
   const albumQuery = createPreloadedQuery(() => getAlbumInfoQuery(params.albumId));
-  const album = $derived(albumQuery.data);
+  const album = $derived.by(createAlbumWithSpaceAccess(() => albumQuery.data));
   onResourceDelete(
     () => `/albums/${album.id}`,
     () => void goto(Route.albums()),

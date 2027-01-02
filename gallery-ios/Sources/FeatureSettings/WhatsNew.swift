@@ -30,6 +30,9 @@ public enum WhatsNew {
     Highlight(id: "backup-pictures", title: S.backup_pictures_title, body: S.backup_pictures_body, symbol: "icloud.and.arrow.up"),
     Highlight(id: "large-duplicates", title: S.large_duplicates_title, body: S.large_duplicates_body, symbol: "square.on.square"),
     Highlight(id: "album-tags", title: S.album_tags_title, body: S.album_tags_body, symbol: "tag"),
+    Highlight(id: "faster-map", title: S.faster_map_title, body: S.faster_map_body, symbol: "map"),
+    // Not on Android, which never had these problems.
+    Highlight(id: "ios-fixes", title: S.ios_fixes_title, body: S.ios_fixes_body, symbol: "wrench.and.screwdriver"),
   ]
 
   /// The cards of the dialog on this server; the page in settings lists them all, as on Android.
