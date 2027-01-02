@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.thumbhashColor
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.search.Results
 import de.opennoodle.gallery.core.rest.search.ResultsSource
@@ -44,11 +45,12 @@ class ResultsIndexTest {
   private val hash = Base64.getDecoder().decode("1QcSHQRnh493V4dIh4eXh1h4kJUI")
 
   /** Taken at noon of that wall-clock day, in a zone two hours ahead. */
-  private fun hit(n: Int, day: LocalDate, video: Boolean = false, favorite: Boolean = false, uploaded: LocalDate? = null, wall: Boolean = true, length: Long? = null): SearchHit {
+  private fun hit(n: Int, day: LocalDate, video: Boolean = false, favorite: Boolean = false, uploaded: LocalDate? = null, wall: Boolean = true, length: Long? = null, starred: Boolean = false): SearchHit {
     val noon = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 12 * 3_600_000L
     return SearchHit(
       UUID(0x1000L + n, n.toLong()).toString(), null, video, if (wall) noon else null, favorite, hash, length, null, "timeline", 1.5f,
       takenAt = noon - 2 * 3_600_000L, uploadedAt = uploaded?.let { it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + 23 * 3_600_000L },
+      isAiStarred = starred,
     )
   }
 
@@ -306,6 +308,49 @@ class ResultsIndexTest {
     val standIn = (0 until shown.size).first { shown.key(it).high == ResultsIndex.STAND_IN }
     assertEquals(0, shown.colors[standIn])
     assertEquals(0f, shown.shape(standIn))
+  }
+
+  @Test
+  fun `a heart given or taken shows on the photo, and on one of a month read later, until all is read again`() = runTest {
+    var june = this@ResultsIndexTest.june
+    val index = ResultsIndex(browse, work()) { month -> if (month == "2024-06-01") june else if (month == "2024-05-01") may else listOf(hit(6, day("2024-04-02"))) }
+    advanceUntilIdle()
+    fun hearts() = index.snapshot!!.let { s -> (0 until s.size).filter { s.flags[it] and TileFlags.FAVORITE != 0 }.map { s.key(it).low.toInt() } }
+    suspend fun viewed() = index.details(keys(index)).filter { it.isFavorite }.map { it.ref.row.low.toInt() }
+    fun ids(vararg n: Int) = n.map { RemoteId.parse(hit(it, day("2024-06-01")).id)!! }
+    assertEquals(listOf(5), hearts())
+    val before = index.snapshot!!.version
+    index.favorite(ids(1, 6), true)
+    index.favorite(ids(5), false)
+    advanceUntilIdle()
+    assertTrue("another list, which the viewer and the grid read anew", index.snapshot!!.version > before)
+    assertEquals(listOf(1), hearts())
+    assertEquals("the viewer as the grid; this asks for April", listOf(1), viewed())
+    advanceUntilIdle()
+    assertEquals("April came without it", listOf(1, 6), hearts())
+    assertEquals(listOf(1, 6), viewed())
+    // Read again, the server says it all.
+    june = listOf(june[0], hit(2, day("2024-06-08"), favorite = true), june[2])
+    index.refresh()
+    advanceUntilIdle()
+    assertEquals(listOf(2, 5), hearts())
+  }
+
+  @Test
+  fun `an AI star shows on the photo, and a heart given or taken leaves it`() = runTest {
+    val starred = hit(1, day("2024-06-09"), starred = true)
+    val index = ResultsIndex(browse.copy(buckets = listOf(SearchBucket("2024-06-01", 1))), work()) { listOf(starred) }
+    advanceUntilIdle()
+    val marks = TileFlags.AI_STAR or TileFlags.FAVORITE
+    fun marked() = index.snapshot!!.flags[0] and marks
+    assertEquals(TileFlags.AI_STAR, marked())
+    index.favorite(listOf(RemoteId.parse(starred.id)!!), true)
+    advanceUntilIdle()
+    assertEquals(marks, marked())
+    assertTrue(index.details(keys(index)).single().let { it.isAiStarred && it.isFavorite })
+    index.favorite(listOf(RemoteId.parse(starred.id)!!), false)
+    advanceUntilIdle()
+    assertEquals(TileFlags.AI_STAR, marked())
   }
 
   @Test
